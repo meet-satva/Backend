@@ -1,0 +1,498 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+// User Management
+model User {
+  id             String         @id @default(uuid())
+  email          String         @unique
+  password       String         // Hashed
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  
+  profile        Profile?
+  authMetadata   AuthMetadata?
+  
+  // Follower/Following Relationships (Self-referencing Many-to-Many)
+  following      Follows[]      @relation("follower")
+  followers      Follows[]      @relation("following")
+
+  // Virtual Economy
+  wallet         Wallet?
+  sentTransactions CoinTransaction[] @relation("SenderTransaction")
+  receivedTransactions CoinTransaction[] @relation("ReceiverTransaction")
+
+  // Real-time Communication
+  hostedStreams  LiveStream[]   @relation("host")
+  receivedCalls  CallLog[]      @relation("receiver")
+  sentCalls      CallLog[]      @relation("caller")
+  gifts          Gift[]         @relation("sender")
+
+  // Social & Engagement
+  videos         Video[]
+  likes          Like[]
+  comments       Comment[]
+  shares         Share[]
+
+  // Discovery & Algorithm
+  watchMetrics   UserWatchMetric[]
+  interests      UserInterest[]
+
+  // Messaging (1-on-1 and Group Chats)
+  chats          ChatParticipant[]
+  sentMessages   Message[]      @relation("sentMessages")
+  
+  // End-to-End Encryption
+  publicKey      String?        // Recipient's public key for E2EE
+
+  // Security
+  refreshTokens  RefreshToken[]
+  
+  // Real-time
+  notifications  Notification[]
+
+  // Algorithmic tracking
+  viewLogs       ViewLog[]
+
+  // Compliance & Legal
+  tosVersionAccepted String?  // e.g. "2024-01-01"
+  isDeleted         Boolean  @default(false) // Soft delete for GDPR
+  deletedAt         DateTime?
+  reportsSubmitted  Report[]  @relation("reporter")
+  blocks            Block[]   @relation("blocker")
+  blockedBy         Block[]   @relation("blocked")
+}
+
+model RefreshToken {
+  id             String   @id @default(uuid())
+  token          String   @unique
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  revokedAt      DateTime?
+}
+
+model AuthMetadata {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id])
+  lastLogin      DateTime?
+  failedAttempts Int      @default(0)
+  isLocked       Boolean  @default(false)
+}
+
+model Profile {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id])
+  username       String   @unique
+  displayName    String?
+  bio            String?
+  avatarUrl      String?
+  isVerified     Boolean  @default(false)
+}
+
+model Follows {
+  followerId     String
+  followingId    String
+  createdAt      DateTime @default(now())
+
+  follower       User @relation("follower", fields: [followerId], references: [id])
+  following      User @relation("following", fields: [followingId], references: [id])
+
+  @@id([followerId, followingId])
+}
+
+// Video Content Engine
+model Video {
+  id             String         @id @default(uuid())
+  userId         String
+  user           User           @relation(fields: [userId], references: [id])
+  
+  url            String         // Main video URL
+  thumbnailUrl   String?
+  caption        String?
+  duration       Float
+  resolution     String?
+  
+  // Adaptive Bitrate Streaming
+  hlsUrl         String?        // .m3u8 manifest
+  dashUrl        String?        // .mpd manifest
+
+  // Media Processing Pipeline
+  processingStatus ProcessingStatus @default(PENDING)
+  moderationStatus ModerationStatus @default(PENDING)
+  moderationLabel  String?        // e.g. "NSFW", "VIOLENCE"
+  
+  // Camera & Filter Metadata Analytics
+  filterId       String?        // ID of the AR filter used
+  isBeautyFilter Boolean?       @default(false)
+  overlayData    Json?          // Stores text/sticker coordinates
+
+  mediaJobs      MediaJob[]
+
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  // Taxonomy & Tags
+  hashtags       VideoHashtag[]
+  categories     Category[]     @relation("VideoCategories")
+
+  // Social Stats
+  likes          Like[]
+  comments       Comment[]
+  shares         Share[]
+  
+  // Algorithm Tracking
+  watchMetrics   UserWatchMetric[]
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  FLAGGED
+  REJECTED
+}
+
+model MediaJob {
+  id             String   @id @default(uuid())
+  videoId        String
+  video          Video    @relation(fields: [videoId], references: [id])
+  jobType        String   // TRANSCODING, THUMBNAIL_GEN
+  status         String   // QUEUED, RUNNING, DONE, FAILED
+  resultUrl      String?
+  errors         String?
+  createdAt      DateTime @default(now())
+}
+
+model VideoHashtag {
+  videoId        String
+  video          Video  @relation(fields: [videoId], references: [id])
+  tag            String
+  
+  @@id([videoId, tag])
+}
+
+model Category {
+  id             String   @id @default(uuid())
+  name           String   @unique
+  videos         Video[]  @relation("VideoCategories")
+}
+
+// Social & Engagement
+model Like {
+  userId         String
+  videoId        String
+  createdAt      DateTime @default(now())
+
+  user           User     @relation(fields: [userId], references: [id])
+  video          Video    @relation(fields: [videoId], references: [id])
+
+  @@id([userId, videoId])
+}
+
+model Comment {
+  id             String   @id @default(uuid())
+  userId         String
+  videoId        String
+  content        String
+  
+  // Nested Commenting (Recursive)
+  parentId       String?
+  parent         Comment? @relation("CommentToComment", fields: [parentId], references: [id])
+  replies        Comment[] @relation("CommentToComment")
+
+  createdAt      DateTime @default(now())
+  
+  user           User     @relation(fields: [userId], references: [id])
+  video          Video    @relation(fields: [videoId], references: [id])
+}
+
+model Share {
+  id             String   @id @default(uuid())
+  userId         String
+  videoId        String
+  platform       String?  // WHATSAPP, INSTAGRAM, COPY_LINK
+  createdAt      DateTime @default(now())
+
+  user           User     @relation(fields: [userId], references: [id])
+  video          Video    @relation(fields: [videoId], references: [id])
+}
+
+// Direct Messaging (with E2EE)
+model ChatRoom {
+  id             String            @id @default(uuid())
+  isGroup        Boolean           @default(false)
+  name           String?           // For group chats
+  createdAt      DateTime          @default(now())
+
+  participants   ChatParticipant[]
+  messages       Message[]
+}
+
+model ChatParticipant {
+  chatId         String
+  userId         String
+  joinedAt       DateTime @default(now())
+
+  chat           ChatRoom @relation(fields: [chatId], references: [id])
+  user           User     @relation(fields: [userId], references: [id])
+
+  @@id([chatId, userId])
+}
+
+model Message {
+  id             String         @id @default(uuid())
+  chatId         String
+  senderId       String
+  
+  // Secure Messaging (Encrypted)
+  encryptedContent String       // Base64 or Hex encrypted string
+  nonce            String?      // Iv/Nonce for encryption
+  
+  status         MessageStatus  @default(SENT)
+  createdAt      DateTime       @default(now())
+
+  chat           ChatRoom       @relation(fields: [chatId], references: [id])
+  sender         User           @relation("sentMessages", fields: [senderId], references: [id])
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  READ
+}
+
+// Discovery & Algorithm Logic
+model UserWatchMetric {
+  userId         String
+  videoId        String
+  watchTime      Float          // Seconds
+  completionRate Float          // 0.0 to 1.0
+  engagementScore Float         // Derived score
+  updatedAt      DateTime       @updatedAt
+
+  user           User           @relation(fields: [userId], references: [id])
+  video          Video          @relation(fields: [videoId], references: [id])
+
+  @@id([userId, videoId])
+}
+
+model InterestTag {
+  id             String         @id @default(uuid())
+  name           String         @unique
+  userAffinity   UserInterest[]
+}
+
+model UserInterest {
+  userId         String
+  tagId          String
+  score          Float          // Level of interest (e.g., 0 to 100)
+
+  user           User           @relation(fields: [userId], references: [id])
+  tag            InterestTag    @relation(fields: [tagId], references: [id])
+
+  @@id([userId, tagId])
+}
+
+model ViewLog {
+  id             String   @id @default(uuid())
+  userId         String
+  videoId        String
+  viewedAt       DateTime @default(now())
+  sessionToken   String?  // Track views within a single user session
+
+  user           User     @relation(fields: [userId], references: [id])
+  video          Video    @relation(fields: [videoId], references: [id])
+
+  @@index([userId, viewedAt])
+}
+
+model Notification {
+  id             String   @id @default(uuid())
+  recipientId    String
+  senderId       String?
+  type           NotificationType
+  videoId        String?
+  message        String?
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  recipient      User     @relation(fields: [recipientId], references: [id])
+  
+  @@index([recipientId, createdAt])
+}
+
+enum NotificationType {
+  LIKE
+  COMMENT
+  FOLLOW
+  SYSTEM
+  CALL_MISSED
+}
+
+// Real-time & Live Streaming
+model LiveStream {
+  id             String         @id @default(uuid())
+  hostId         String
+  title          String
+  isLive         Boolean        @default(true)
+  viewerCount    Int            @default(0)
+  agoraToken     String?        // Dynamic RTC token
+  channelName    String?        @unique
+  startedAt      DateTime       @default(now())
+  endedAt        DateTime?
+
+  host           User           @relation("host", fields: [hostId], references: [id])
+  
+  @@index([isLive, startedAt])
+}
+
+model CallLog {
+  id             String         @id @default(uuid())
+  callerId       String
+  receiverId     String
+  status         CallStatus     @default(PENDING)
+  type           CallType
+  duration       Int            @default(0) // Seconds
+  createdAt      DateTime       @default(now())
+  endedAt        DateTime?
+
+  caller         User           @relation("caller", fields: [callerId], references: [id])
+  receiver       User           @relation("receiver", fields: [receiverId], references: [id])
+
+  @@index([callerId, receiverId])
+}
+
+enum CallStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  MISSED
+  ENDED
+}
+
+enum CallType {
+  VOICE
+  VIDEO
+}
+
+model Gift {
+  id             String         @id @default(uuid())
+  senderId       String
+  recipientId    String?        // For stream host
+  streamId       String?
+  type           String         // e.g. "ROSE", "DIAMOND"
+  amount         Int            @default(1)
+  createdAt      DateTime       @default(now())
+
+  sender         User           @relation("sender", fields: [senderId], references: [id])
+  transactions   CoinTransaction[]
+}
+
+model Wallet {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  balance   Int      @default(0) // Coin balance
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model CoinTransaction {
+  id          String   @id @default(uuid())
+  senderId    String?  // null if purchased directly
+  receiverId  String
+  amount      Int
+  type        TransactionType
+  giftId      String?  // If it's a gift transaction
+  createdAt   DateTime @default(now())
+
+  sender      User?    @relation("SenderTransaction", fields: [senderId], references: [id])
+  receiver    User     @relation("ReceiverTransaction", fields: [receiverId], references: [id])
+  gift        Gift?    @relation(fields: [giftId], references: [id])
+}
+
+enum TransactionType {
+  PURCHASE
+  GIFT
+}
+
+model ARFilter {
+  id             String         @id @default(uuid())
+  name           String
+  category       FilterCategory
+  assetUrl       String         // S3 bucket URL
+  thumbnailUrl   String?
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+
+  @@index([category, isActive])
+}
+
+enum FilterCategory {
+  BEAUTY
+  FUNNY
+  THREE_D
+  INTERACTIVE
+}
+
+// Compliance & Legal
+model Report {
+  id           String       @id @default(uuid())
+  reporterId   String
+  targetUserId String?      // Reported user
+  targetVideoId String?     // Reported video
+  reason       ReportReason
+  description  String?
+  status       ReportStatus @default(PENDING)
+  createdAt    DateTime     @default(now())
+
+  reporter     User         @relation("reporter", fields: [reporterId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  HATE_SPEECH
+  VIOLENCE
+  NUDITY
+  COPYRIGHT
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+model Block {
+  blockerId  String
+  blockedId  String
+  createdAt  DateTime @default(now())
+
+  blocker    User     @relation("blocker", fields: [blockerId], references: [id])
+  blocked    User     @relation("blocked", fields: [blockedId], references: [id])
+
+  @@id([blockerId, blockedId])
+  @@index([blockerId])
+}
+
