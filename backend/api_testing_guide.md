@@ -38,6 +38,16 @@ This guide provides a list of all available endpoints with example request bodie
 - **Auth**: Cookie-based (**No Header Needed**)
 - **Description**: Uses the cookie to rotationally issue a new `accessToken`.
 
+### Sign Out
+- **URL**: `POST /auth/logout`
+- **Auth**: Cookie-based
+- **Description**: Clears refresh token cookie and revokes it in DB.
+
+### Sign Out All Devices
+- **URL**: `POST /auth/logout-all`
+- **Auth**: Required
+- **Body**: `{ "userId": "user-uuid" }`
+
 ---
 
 ## 2. Video Engine APIs
@@ -69,7 +79,9 @@ This guide provides a list of all available endpoints with example request bodie
   "caption": "Check out my new dance! #dance #fun",
   "duration": 15.5,
   "resolution": "1080p",
-  "hashtags": ["dance", "fun"]
+  "hashtags": ["dance", "fun"],
+  "privacy": "PUBLIC",
+  "musicId": "optional-music-uuid"
 }
 ```
 
@@ -271,6 +283,80 @@ These are **not HTTP endpoints** — they are background jobs triggered automati
 | `video-transcoding` | When a video is uploaded | **AWS MediaConvert** |
 | `push-notifications` | When a host starts a live stream | **AWS SNS** |
 | `like-sync` | Every 5 min to batch sync likes | **PostgreSQL** |
+
+---
+
+## 13. Safety & Moderation APIs
+
+### Report Content or User
+- **URL**: `POST /social/report`
+- **Auth**: Required
+- **Body**:
+```json
+{
+  "targetUserId": "uuid",
+  "targetVideoId": null,
+  "reason": "SPAM",
+  "description": "Sending fake links"
+}
+```
+
+### Block User
+- **URL**: `POST /social/block/:userId`
+- **Auth**: Required
+
+### Word Filtering Settings
+- **URL**: `GET /profile/filter-keywords` (Fetch keywords)
+- **URL**: `POST /profile/filter-keywords` (Add keyword)
+- **Auth**: Required
+- **Body**: `{ "word": "spam" }`
+
+---
+
+## 14. Notification System
+
+### Get Notifications
+- **URL**: `GET /notifications?cursor=uuid`
+- **Auth**: Required
+
+### Mark as Read
+- **URL**: `PATCH /notifications/:id/read`
+- **URL**: `PATCH /notifications/read-all`
+- **Auth**: Required
+
+---
+
+## 15. Direct Messaging (Chat)
+
+### Get Conversations List
+- **URL**: `GET /chat/conversations`
+- **Auth**: Required
+
+### Get Message History
+- **URL**: `GET /chat/messages/:conversationId?cursor=uuid`
+- **Auth**: Required
+
+### Send Message (REST Fallback)
+- **URL**: `POST /chat/messages`
+- **Auth**: Required
+- **Body**:
+```json
+{
+  "chatId": "chat-uuid",
+  "encryptedContent": "base64-encrypted-str",
+  "nonce": "iv-str"
+}
+```
+
+---
+
+## 16. Sound/Music APIs
+
+### Get Trending Music
+- **URL**: `GET /music/trending`
+
+### Get Specific Track & Associated Videos
+- **URL**: `GET /music/:trackId`
 
 ---
 

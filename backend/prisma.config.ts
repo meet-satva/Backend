@@ -8,9 +8,8 @@ const pool = new Pool({
 });
 
 export default defineConfig({
-  earlyAccess: true,
   schema: './prisma/schema.prisma',
-  migrate: {
-    adapter: new PrismaPg(pool),
+  datasource: {
+    url: process.env.DATABASE_URL,
   },
 });

@@ -1,8 +1,8 @@
 const { Queue, Worker } = require('bullmq');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('./../config/prisma');
 const redis = require('../config/redis');
 
-const prisma = new PrismaClient();
+
 
 // Like Batch Queue
 const likeQueue = new Queue('like-batch', { connection: redis });

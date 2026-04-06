@@ -1,10 +1,10 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../config/prisma');
 const authMiddleware = require('../middleware/auth');
 const { cleanupQueue } = require('../workers/cleanupWorker');
 
 const router = express.Router();
-const prisma = new PrismaClient();
+
 
 // Get Public Profile by Username
 router.get('/:username', async (req, res) => {
@@ -80,6 +80,34 @@ router.delete('/me', authMiddleware, async (req, res) => {
     res.status(200).json({ message: 'Account scheduled for deletion' });
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete account' });
+  }
+});
+
+// Filter Keywords Settings
+router.get('/filter-keywords', authMiddleware, async (req, res) => {
+  const userId = req.user.userId;
+  try {
+    const filters = await prisma.filteredWord.findMany({
+      where: { userId },
+      select: { word: true, id: true }
+    });
+    res.status(200).json({ data: filters });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch filters' });
+  }
+});
+
+router.post('/filter-keywords', authMiddleware, async (req, res) => {
+  const userId = req.user.userId;
+  const { word } = req.body;
+  if (!word) return res.status(400).json({ error: 'Word required' });
+  try {
+    const filter = await prisma.filteredWord.create({
+      data: { userId, word: word.toLowerCase() }
+    });
+    res.status(201).json(filter);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to add filter word' });
   }
 });
 

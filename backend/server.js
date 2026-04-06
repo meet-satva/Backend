@@ -3,7 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const dotenv = require('dotenv');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('./config/prisma');
 const { apiLimiter, authLimiter } = require('./middleware/rateLimiter');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -17,6 +17,9 @@ const liveRoutes = require('./routes/live');
 const filterRoutes = require('./routes/filters');
 const walletRoutes = require('./routes/wallet');
 const analyticsRoutes = require('./routes/analytics');
+const notificationsRoutes = require('./routes/notifications');
+const chatRoutes = require('./routes/chat');
+const musicRoutes = require('./routes/music');
 
 dotenv.config();
 
@@ -30,7 +33,7 @@ const io = new Server(server, {
   }
 });
 
-const prisma = new PrismaClient();
+// prisma config moved to central file
 
 app.use(cors({
   origin: process.env.CLIENT_URL || 'http://localhost:19006', // Expo default
@@ -52,6 +55,9 @@ app.use('/live', liveRoutes);
 app.use('/filters', filterRoutes);
 app.use('/wallet', walletRoutes);
 app.use('/analytics', analyticsRoutes);
+app.use('/notifications', notificationsRoutes);
+app.use('/chat', chatRoutes);
+app.use('/music', musicRoutes);
 
 // Enterprise Health Checks (Liveness/Readiness probe)
 app.get('/health', async (req, res) => {

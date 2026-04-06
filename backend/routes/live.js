@@ -1,5 +1,5 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../config/prisma');
 const authMiddleware = require('../middleware/auth');
 const { generateAgoraToken } = require('../utils/agora');
 const { RtcRole } = require('agora-access-token');
@@ -7,7 +7,7 @@ const { v4: uuidv4 } = require('uuid');
 const { notificationQueue } = require('../workers/notificationWorker');
 
 const router = express.Router();
-const prisma = new PrismaClient();
+
 
 // Start Live Stream
 router.post('/start', authMiddleware, async (req, res) => {

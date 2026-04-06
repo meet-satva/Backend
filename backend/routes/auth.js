@@ -1,11 +1,11 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../config/prisma');
 const { generateTokens } = require('../utils/tokens');
 
 const router = express.Router();
-const prisma = new PrismaClient();
+
 
 const JWT_SECRET = process.env.JWT_SECRET || 'tiktok-clone-super-secret-key';
 
@@ -90,7 +90,7 @@ router.post('/signup', async (req, res) => {
 
 // Signin API
 router.post('/signin', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, deviceId, deviceName, ipAddress } = req.body;
 
   try {
     const user = await prisma.user.findUnique({
@@ -121,6 +121,9 @@ router.post('/signin', async (req, res) => {
       data: {
         token: newRefreshToken,
         userId: user.id,
+        deviceId,
+        deviceName,
+        ipAddress: ipAddress || req.ip,
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
       }
     });
@@ -191,6 +194,38 @@ router.post('/refresh', async (req, res) => {
   } catch (error) {
     res.status(401).json({ error: 'Invalid refresh token' });
   }
+});
+
+// Sign Out
+router.post('/logout', async (req, res) => {
+  const refreshToken = req.cookies.refreshToken;
+  
+  if (refreshToken) {
+    await prisma.refreshToken.update({
+      where: { token: refreshToken },
+      data: { revokedAt: new Date() }
+    }).catch(() => {});
+  }
+
+  res.clearCookie('refreshToken');
+  res.status(200).json({ message: 'Signed out successfully' });
+});
+
+// Sign Out of All Devices
+router.post('/logout-all', async (req, res) => {
+  const { userId } = req.body;
+  
+  if (!userId) {
+    return res.status(400).json({ error: 'User ID is required' });
+  }
+
+  await prisma.refreshToken.updateMany({
+    where: { userId },
+    data: { revokedAt: new Date() }
+  });
+
+  res.clearCookie('refreshToken');
+  res.status(200).json({ message: 'Signed out of all devices' });
 });
 
 module.exports = router;

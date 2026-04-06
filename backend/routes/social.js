@@ -1,11 +1,11 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../config/prisma');
 const authMiddleware = require('../middleware/auth');
 const redis = require('../config/redis');
 const { likeQueue } = require('../queues/likeQueue');
 
 const router = express.Router();
-const prisma = new PrismaClient();
+
 
 // Toggle Follow/Unfollow User
 router.post('/follow/:followingId', authMiddleware, async (req, res) => {

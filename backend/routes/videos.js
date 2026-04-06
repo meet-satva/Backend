@@ -1,11 +1,11 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../config/prisma');
 const authMiddleware = require('../middleware/auth');
 const { generatePresignedUrl } = require('../utils/s3');
 const redis = require('../config/redis');
 
 const router = express.Router();
-const prisma = new PrismaClient();
+
 
 // Get Personalized Feed (Cursor-based Pagination + Personalization)
 router.get('/feed', authMiddleware, async (req, res) => {
@@ -89,7 +89,7 @@ router.get('/presigned-url', authMiddleware, async (req, res) => {
 
 // Upload Video Metadata
 router.post('/', authMiddleware, async (req, res) => {
-  const { url, thumbnailUrl, caption, duration, resolution, hashtags } = req.body;
+  const { url, thumbnailUrl, caption, duration, resolution, hashtags, privacy, musicId } = req.body;
   const userId = req.user.userId;
 
   try {
@@ -101,6 +101,8 @@ router.post('/', authMiddleware, async (req, res) => {
         caption,
         duration,
         resolution,
+        privacy: privacy || 'PUBLIC',
+        musicId: musicId || null,
         processingStatus: 'COMPLETED', // Setting to completed for demo purposes
         hashtags: {
           create: hashtags?.map(tag => ({ tag })) || []
